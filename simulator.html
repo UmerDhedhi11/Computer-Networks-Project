@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Network Simulator &amp; Protocol Logs</title>
+  <link rel="stylesheet" href="/static/simulator.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-badge">SIM</div>
+      <div>
+        <div class="brand-title">How Our Email System Works (Backend Architecture)</div>
+        <div class="brand-sub" id="sim-sub">2 Companies &middot; 2 Routers &middot; 3 Subnets &middot; Live Containers</div>
+      </div>
+    </div>
+
+    <nav class="tabs">
+      <button class="tab active" data-tab="topology">Visual Network Simulator</button>
+      <button class="tab" data-tab="logs">Backend Logs &amp; Security Tests</button>
+    </nav>
+
+    <div class="topbar-right">
+      <span class="pill" id="lab-mode-pill">Single-PC Lab</span>
+      <span class="pill rtt-pill" id="top-rtt-pill">Delay: 0 ms</span>
+      <a href="/" class="back-link">&larr; Back to Mailbox</a>
+    </div>
+  </header>
+
+  <!-- ==================== TAB 1: VISUAL SIMULATOR ==================== -->
+  <main id="tab-topology" class="tab-view active">
+    <div class="sim-toolbar">
+      <div class="sim-group">
+        <span class="toolbar-label">1. Watch How It Works:</span>
+        <button class="btn btn-primary" id="sim-legit">&#9654; Normal Email (Alice &rarr; Bob)</button>
+        <button class="btn btn-danger" id="sim-spoof">&#9654; Fake/Spoofed Email</button>
+        <button class="btn" id="sim-dns">&#9654; How DNS Finds Bob's Server</button>
+      </div>
+      <div class="sim-group">
+        <span class="toolbar-label">2. Add Cable Delay (RTT):</span>
+        <button class="btn rtt-btn" data-rtt="0">0 ms (Fast)</button>
+        <button class="btn rtt-btn" data-rtt="50">50 ms</button>
+        <button class="btn rtt-btn" data-rtt="100">100 ms (Slow)</button>
+      </div>
+      <div class="sim-group">
+        <span class="toolbar-label">3. Live Checks:</span>
+        <button class="btn" id="diag-ping">Test Connection</button>
+        <button class="btn" id="diag-trace">Show Router Hops</button>
+        <button class="btn" id="diag-dns">Check DNS Phonebook</button>
+        <button class="btn" id="diag-tls">Check Encryption</button>
+        <button class="btn" id="sim-refresh">&#8635; Refresh</button>
+      </div>
+    </div>
+
+    <div class="sim-layout">
+      <div class="sim-canvas-wrap">
+        <div class="legend-bar">
+          <span><i class="dot dot-blue"></i> <strong>Alpha Company</strong> (10.12.1.0/24)</span>
+          <span><i class="dot dot-amber"></i> <strong>Transit Cable between Routers</strong> (10.12.12.0/29)</span>
+          <span><i class="dot dot-green"></i> <strong>Beta Company</strong> (10.12.2.0/24)</span>
+          <span class="legend-hint">Tip: Click any device below to see what it does!</span>
+        </div>
+
+        <svg id="topo-svg" viewBox="0 0 1060 470" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <pattern id="grid" width="24" height="24" patternUnits="userSpaceOnUse">
+              <path d="M 24 0 L 0 0 0 24" fill="none" stroke="#1e293b" stroke-width="0.7"/>
+            </pattern>
+            <filter id="glow">
+              <feGaussianBlur stdDeviation="3.5" result="coloredBlur"/>
+              <feMerge>
+                <feMergeNode in="coloredBlur"/>
+                <feMergeNode in="SourceGraphic"/>
+              </feMerge>
+            </filter>
+          </defs>
+          <rect width="1060" height="470" fill="#0b1220"/>
+          <rect width="1060" height="470" fill="url(#grid)"/>
+
+          <!-- Subnets -->
+          <rect x="20" y="18" width="390" height="434" rx="14" fill="rgba(59,130,246,0.07)" stroke="#3b82f6" stroke-dasharray="6,4" stroke-width="1.5"/>
+          <text x="36" y="42" class="zone-title" fill="#60a5fa">COMPANY A: alpha.lab (Subnet 10.12.1.0/24)</text>
+
+          <rect x="430" y="120" width="200" height="220" rx="14" fill="rgba(245,158,11,0.07)" stroke="#f59e0b" stroke-dasharray="6,4" stroke-width="1.5"/>
+          <text x="530" y="144" text-anchor="middle" class="zone-title" fill="#fbbf24">ROUTER LINK</text>
+          <text x="530" y="162" text-anchor="middle" class="zone-sub" id="svg-transit-mode" fill="#fcd34d">Subnet 10.12.12.0/29</text>
+
+          <rect x="650" y="18" width="390" height="434" rx="14" fill="rgba(16,185,129,0.07)" stroke="#10b981" stroke-dasharray="6,4" stroke-width="1.5"/>
+          <text x="666" y="42" class="zone-title" fill="#34d399">COMPANY B: beta.lab (Subnet 10.12.2.0/24)</text>
+
+          <!-- Links -->
+          <g class="links">
+            <line id="link-ca-am" x1="115" y1="115" x2="265" y2="145" class="net-link"/>
+            <line id="link-sp-r1" x1="115" y1="240" x2="365" y2="235" class="net-link"/>
+            <line id="link-dns-r1" x1="115" y1="365" x2="365" y2="235" class="net-link"/>
+            <line id="link-am-dns" x1="265" y1="145" x2="115" y2="365" class="net-link dashed-link"/>
+            <line id="link-am-r1" x1="265" y1="145" x2="365" y2="235" class="net-link"/>
+            <line id="link-r1-r2" x1="365" y1="235" x2="695" y2="235" class="net-link transit-link"/>
+            <line id="link-r2-bm" x1="695" y1="235" x2="805" y2="145" class="net-link"/>
+            <line id="link-r2-cb" x1="695" y1="235" x2="945" y2="235" class="net-link"/>
+            <line id="link-bm-cb" x1="805" y1="145" x2="945" y2="235" class="net-link"/>
+          </g>
+
+          <!-- Delay Badge -->
+          <g transform="translate(530, 235)">
+            <rect x="-58" y="-15" width="116" height="30" rx="15" fill="#1e293b" stroke="#f59e0b" stroke-width="1.5"/>
+            <text x="0" y="5" text-anchor="middle" fill="#fde68a" font-size="12" font-weight="700" id="svg-rtt-badge">Delay: 0 ms</text>
+          </g>
+
+          <!-- Nodes -->
+          <g class="topo-node" data-node="client-alpha" transform="translate(115,115)">
+            <rect x="-44" y="-25" width="88" height="50" rx="10" class="node-box pc-box"/>
+            <text x="0" y="-2" text-anchor="middle" class="node-icon">Alice's PC</text>
+            <text x="0" y="14" text-anchor="middle" class="node-ports">Sends Email</text>
+            <circle cx="34" cy="-16" r="5" class="status-led" id="led-client-alpha"/>
+            <text x="0" y="40" text-anchor="middle" class="node-ip">10.12.1.20</text>
+          </g>
+
+          <g class="topo-node" data-node="spoofer" transform="translate(115,240)">
+            <rect x="-44" y="-25" width="88" height="50" rx="10" class="node-box spoof-box"/>
+            <text x="0" y="-2" text-anchor="middle" class="node-icon">Attacker</text>
+            <text x="0" y="14" text-anchor="middle" class="node-ports">Fake Sender</text>
+            <circle cx="34" cy="-16" r="5" class="status-led" id="led-spoofer"/>
+            <text x="0" y="40" text-anchor="middle" class="node-ip">10.12.1.99</text>
+          </g>
+
+          <g class="topo-node" data-node="dns" transform="translate(115,365)">
+            <rect x="-48" y="-25" width="96" height="50" rx="10" class="node-box dns-box"/>
+            <text x="0" y="-2" text-anchor="middle" class="node-icon">DNS Server</text>
+            <text x="0" y="14" text-anchor="middle" class="node-ports">Phonebook (:53)</text>
+            <circle cx="38" cy="-16" r="5" class="status-led" id="led-dns"/>
+            <text x="0" y="40" text-anchor="middle" class="node-ip">10.12.1.53</text>
+          </g>
+
+          <g class="topo-node" data-node="alpha-mail" transform="translate(265,145)">
+            <rect x="-48" y="-26" width="96" height="52" rx="10" class="node-box srv-box"/>
+            <text x="0" y="-2" text-anchor="middle" class="node-icon">Alpha Mail</text>
+            <text x="0" y="14" text-anchor="middle" class="node-ports">Signs &amp; Sends</text>
+            <circle cx="38" cy="-17" r="5" class="status-led" id="led-alpha-mail"/>
+            <text x="0" y="41" text-anchor="middle" class="node-ip">10.12.1.10</text>
+          </g>
+
+          <g class="topo-node" data-node="r1" transform="translate(365,235)">
+            <circle cx="0" cy="0" r="30" class="node-box rtr-box"/>
+            <text x="0" y="4" text-anchor="middle" class="node-icon">R1</text>
+            <circle cx="21" cy="-21" r="5" class="status-led" id="led-r1"/>
+            <text x="0" y="45" text-anchor="middle" class="node-name">Router 1</text>
+            <text x="0" y="59" text-anchor="middle" class="node-ip">.1.1 / .12.1</text>
+          </g>
+
+          <g class="topo-node" data-node="r2" transform="translate(695,235)">
+            <circle cx="0" cy="0" r="30" class="node-box rtr-box"/>
+            <text x="0" y="4" text-anchor="middle" class="node-icon">R2</text>
+            <circle cx="21" cy="-21" r="5" class="status-led" id="led-r2"/>
+            <text x="0" y="45" text-anchor="middle" class="node-name">Router 2</text>
+            <text x="0" y="59" text-anchor="middle" class="node-ip">.12.2 / .2.1</text>
+          </g>
+
+          <g class="topo-node" data-node="beta-mail" transform="translate(805,145)">
+            <rect x="-48" y="-26" width="96" height="52" rx="10" class="node-box srv-box"/>
+            <text x="0" y="-2" text-anchor="middle" class="node-icon">Beta Mail</text>
+            <text x="0" y="14" text-anchor="middle" class="node-ports">Checks &amp; Stores</text>
+            <circle cx="38" cy="-17" r="5" class="status-led" id="led-beta-mail"/>
+            <text x="0" y="41" text-anchor="middle" class="node-ip">10.12.2.10</text>
+          </g>
+
+          <g class="topo-node" data-node="client-beta" transform="translate(945,235)">
+            <rect x="-44" y="-25" width="88" height="50" rx="10" class="node-box pc-box"/>
+            <text x="0" y="-2" text-anchor="middle" class="node-icon">Bob's PC</text>
+            <text x="0" y="14" text-anchor="middle" class="node-ports">Reads Email</text>
+            <circle cx="34" cy="-16" r="5" class="status-led" id="led-client-beta"/>
+            <text x="0" y="40" text-anchor="middle" class="node-ip">10.12.2.20</text>
+          </g>
+
+          <!-- Animated Packet -->
+          <g id="sim-packet" style="display:none;" filter="url(#glow)">
+            <circle cx="0" cy="0" r="9" fill="#38bdf8" stroke="#ffffff" stroke-width="2"/>
+            <rect x="-66" y="-35" width="132" height="21" rx="6" fill="#0f172a" stroke="#38bdf8" stroke-width="1"/>
+            <text id="sim-packet-lbl" x="0" y="-21" text-anchor="middle" fill="#e0f2fe" font-size="10.5" font-weight="700">Email</text>
+          </g>
+        </svg>
+
+        <!-- Step-by-Step Story Bar -->
+        <div class="story-bar">
+          <div class="story-header">
+            <div>
+              <span class="story-badge" id="story-badge">WALKTHROUGH</span>
+              <strong id="story-title">Click a scenario button above (like "&#9654; Normal Email") to see how an email travels step-by-step.</strong>
+            </div>
+            <div class="story-controls" id="story-controls" style="display:none;">
+              <button class="btn btn-sm" id="step-prev">&larr; Prev</button>
+              <span id="step-counter" class="step-counter">1 / 6</span>
+              <button class="btn btn-primary btn-sm" id="step-next">Next &rarr;</button>
+            </div>
+          </div>
+          <p id="story-desc" class="story-desc">
+            Or click any device on the diagram (Alice's PC, DNS, Router 1, Router 2, Beta Mail, Bob's PC) to see its role in plain English.
+          </p>
+        </div>
+      </div>
+
+      <aside class="sim-inspector">
+        <div class="inspector-tabs">
+          <button class="insp-tab active" data-insp="node">What This Device Does</button>
+          <button class="insp-tab" data-insp="diag">Live Check Result</button>
+        </div>
+        <div id="insp-node" class="insp-body active">
+          <p class="meta-text">Click any device on the map.</p>
+        </div>
+        <div id="insp-diag" class="insp-body">
+          <div id="diag-summary" class="summary-callout">Click one of the "Live Checks" buttons above (Test Connection, Show Router Hops, Check DNS Phonebook, or Check Encryption) to test the real containers.</div>
+          <details id="diag-raw-wrap" style="display:none;">
+            <summary>Show Raw Command Output (for Report / Viva)</summary>
+            <pre id="diag-output" class="console-pre"></pre>
+          </details>
+        </div>
+      </aside>
+    </div>
+  </main>
+
+  <!-- ==================== TAB 2: PROTOCOL LOGS & SPOOF LAB ==================== -->
+  <main id="tab-logs" class="tab-view">
+    <div class="logs-layout">
+      <section class="logs-panel">
+        <div class="panel-top">
+          <div>
+            <h2>Sent Email Logs (SMTP Traces)</h2>
+            <div class="meta-text">Every email sent from the Mailbox is logged here, plus Spoof/Tamper demos.</div>
+          </div>
+          <div class="btn-row">
+            <button id="btn-spoof" class="btn btn-danger">Send Fake Email (Attacker)</button>
+            <button id="btn-tamper" class="btn btn-warn">Send Tampered Email</button>
+            <button id="btn-refresh-logs" class="btn">Refresh</button>
+          </div>
+        </div>
+        <div id="smtp-logs-list" class="scroll-area"></div>
+      </section>
+
+      <section class="logs-panel">
+        <div class="panel-top">
+          <div>
+            <h2>Security Headers on Received Emails</h2>
+            <div class="meta-text">Shows the actual SPF &amp; DKIM proof headers added by the mail server.</div>
+          </div>
+          <div class="btn-row">
+            <select id="log-user" class="mini-select">
+              <option value="alice">alice</option>
+              <option value="bob">bob</option>
+            </select>
+            <button id="btn-refresh-hdrs" class="btn">Fetch Headers</button>
+          </div>
+        </div>
+        <div id="imap-hdrs-list" class="scroll-area"></div>
+      </section>
+    </div>
+  </main>
+
+  <script src="/static/simulator.js"></script>
+</body>
+</html>

@@ -1,0 +1,95 @@
+##### Sat Nov 28 22:20:50 PKT 2026 #####
+
+=== Routing tables ===
+--- r1
+default via 10.12.1.254 dev eth0 
+10.12.1.0/24 dev eth0 proto kernel scope link src 10.12.1.1 
+10.12.2.0/24 via 10.12.12.2 dev eth1 
+10.12.12.0/29 dev eth1 proto kernel scope link src 10.12.12.1 
+net.ipv4.ip_forward = 1
+--- r2
+default via 10.12.2.254 dev eth0 
+10.12.1.0/24 via 10.12.12.1 dev eth1 
+10.12.2.0/24 dev eth0 proto kernel scope link src 10.12.2.1 
+10.12.12.0/29 dev eth1 proto kernel scope link src 10.12.12.2 
+net.ipv4.ip_forward = 1
+--- client-alpha
+default via 10.12.1.254 dev eth0 
+10.12.1.0/24 dev eth0 proto kernel scope link src 10.12.1.20 
+10.12.2.0/24 via 10.12.1.1 dev eth0 
+--- client-beta
+default via 10.12.2.254 dev eth0 
+10.12.1.0/24 via 10.12.2.1 dev eth0 
+10.12.2.0/24 dev eth0 proto kernel scope link src 10.12.2.20 
+
+=== Reachability ===
+PING 10.12.2.10 (10.12.2.10) 56(84) bytes of data.
+
+--- 10.12.2.10 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2043ms
+rtt min/avg/max/mdev = 0.138/0.166/0.201/0.026 ms
+PING 10.12.1.10 (10.12.1.10) 56(84) bytes of data.
+
+--- 10.12.1.10 ping statistics ---
+3 packets transmitted, 3 received, 0% packet loss, time 2011ms
+rtt min/avg/max/mdev = 0.319/1.066/2.217/0.825 ms
+
+=== traceroute alpha client -> beta-mail (expect 10.12.1.1, 10.12.12.2, 10.12.2.10) ===
+traceroute to 10.12.2.10 (10.12.2.10), 30 hops max, 60 byte packets
+ 1  10.12.1.1  0.142 ms  0.047 ms  0.045 ms
+ 2  10.12.12.2  0.114 ms  0.084 ms  0.079 ms
+ 3  10.12.2.10  0.144 ms  0.132 ms  0.086 ms
+
+=== traceroute beta client -> alpha-mail ===
+traceroute to 10.12.1.10 (10.12.1.10), 30 hops max, 60 byte packets
+ 1  10.12.2.1  0.112 ms  0.044 ms  0.050 ms
+ 2  10.12.12.1  0.081 ms  0.146 ms  0.070 ms
+ 3  10.12.1.10  0.143 ms  0.063 ms  0.078 ms
+
+=== DNS (queried from client-beta, i.e. across the routers) ===
+--- alpha.lab
+alpha.lab.		0	IN	MX	10 mail.alpha.lab.
+mail.alpha.lab.		0	IN	A	10.12.1.10
+alpha.lab.		0	IN	TXT	"v=spf1 ip4:10.12.1.10 -all"
+mail._domainkey.alpha.lab. 0	IN	TXT	"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAv01vz7sSzdIXnsZ0oWTpg6X92/E2x8nBfKiMUlHHY/snAqxdVNMkUAWgGcsGPO0fbMZXHGMDDcwaKNeF7pcQ+ynLd7uCp/vsBeNjhfbQCt3oNX0fo809FjQrZ+LBLQCnc7PV4Nu2x0" "5XJt16IGBXY7XWM9A5h7+HPhuEkEvajBkHo5RU9yBB2QghjB3aWZp2agM3nLFmkqE1fn+qAzVyaha++G15qFbv8yXublzOYSq9Vv7SdSzD1ftm5iKGRtXqtO/H/OB4Vhrabz8cPJ/S7p3/F7GNILc88qFJYKN3cxveMd1dQJOh4xoYr3AoiIh9y1pnCBWVejzk9k8i2S" "YbPwIDAQAB"
+--- beta.lab
+beta.lab.		0	IN	MX	10 mail.beta.lab.
+mail.beta.lab.		0	IN	A	10.12.2.10
+beta.lab.		0	IN	TXT	"v=spf1 ip4:10.12.2.10 -all"
+mail._domainkey.beta.lab. 0	IN	TXT	"v=DKIM1; k=rsa; p=MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAk4gKWv+zQq1m3vuF+fXtuSij5QorOTJ6ZZTIdWKn61SbHm/oaWhndRRJw2YXf6uaipcOtVJc1kzrmIbqqGBQqh9BSrwjwMizU60c/YWTtojuLmxC9wCQGZ1R301pmvkibs5X74Hqnw" "0Jz+rCh4LbrDwRBn48rYWa9Tg49lrSpPZXtkTxXF8XQ0jdmJ9izUQzxDec5XaCwgTf8WCx+PyQvM8IbYAbhm8tHUSO1ZiEVhBGJlOS/bFyu05QE/tAvoLwcKmviAnSOzC/rZMiCkgcK9DDi5F6aNUfXhQo3H+hyXXnw6QQrIajHeJrnEkq+6ltWFtJw8Wtg1omWDA+14" "CZxwIDAQAB"
+
+=== Ports ===
+Connection to 10.12.1.10 25 port [tcp/*] succeeded!
+Connection to 10.12.1.10 143 port [tcp/*] succeeded!
+Connection to 10.12.1.10 993 port [tcp/*] succeeded!
+Connection to 10.12.2.10 25 port [tcp/*] succeeded!
+Connection to 10.12.2.10 143 port [tcp/*] succeeded!
+Connection to 10.12.2.10 993 port [tcp/*] succeeded!
+
+=== STARTTLS on SMTP (beta-mail) ===
+Can't use SSL_get_servername
+depth=0 CN = mail.beta.lab
+verify error:num=18:self-signed certificate
+CONNECTION ESTABLISHED
+Protocol version: TLSv1.3
+Ciphersuite: TLS_AES_256_GCM_SHA384
+Peer certificate: CN = mail.beta.lab
+Hash used: SHA256
+Signature type: RSA-PSS
+Verification error: self-signed certificate
+Server Temp Key: X25519, 253 bits
+250 CHUNKING
+
+=== STARTTLS on IMAP (beta-mail:143) ===
+Can't use SSL_get_servername
+depth=0 CN = mail.beta.lab
+verify error:num=18:self-signed certificate
+CONNECTION ESTABLISHED
+Protocol version: TLSv1.3
+Ciphersuite: TLS_AES_256_GCM_SHA384
+Peer certificate: CN = mail.beta.lab
+Hash used: SHA256
+Signature type: RSA-PSS
+Verification error: self-signed certificate
+Server Temp Key: X25519, 253 bits
+. OK Pre-login capabilities listed, post-login capabilities have more.

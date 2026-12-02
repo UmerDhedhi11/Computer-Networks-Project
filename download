@@ -1,0 +1,5 @@
+keys/
+dns/dkim.conf
+results/raw/*.json
+results/raw_poc/
+__pycache__/

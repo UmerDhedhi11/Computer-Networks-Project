@@ -1,0 +1,91 @@
+# CS-3001 Project 12 - 2-PC Distributed Mode: PC 2 (beta.lab + Router R2)
+# Usage:  PEER_IP=<PC1_WIFI_IP> docker compose -f docker-compose.beta.yml up -d --build
+# Web UI: http://localhost:8080
+name: cn-mail-beta
+
+x-node: &node
+  cap_add: [NET_ADMIN, NET_RAW]
+  restart: "no"
+  volumes:
+    - ./docker:/opt/lab/docker:ro
+
+networks:
+  beta_lan:
+    ipam:
+      config: [{subnet: 10.12.2.0/24, gateway: 10.12.2.254}]
+  underlay:
+    ipam:
+      config: [{subnet: 172.29.12.0/24, gateway: 172.29.12.254}]
+
+volumes:
+  beta_home:
+
+services:
+  r2:
+    <<: *node
+    build: {context: ., dockerfile: docker/Dockerfile, target: tools}
+    image: cn-lab-tools
+    container_name: r2
+    hostname: r2
+    sysctls: {net.ipv4.ip_forward: "1"}
+    ports:
+      - "4789:4789/udp"
+    environment:
+      ROUTER_SIDE: r2
+      PEER_IP: ${PEER_IP:?Set PEER_IP to PC1 Wi-Fi IP}
+      UNDERLAY_GW: 172.29.12.254
+    entrypoint: ["bash", "/opt/lab/docker/router-2pc.sh"]
+    networks:
+      underlay: {}
+      beta_lan: {ipv4_address: 10.12.2.1}
+
+  beta-mail:
+    <<: *node
+    build: {context: ., dockerfile: docker/Dockerfile, target: mail}
+    image: cn-lab-mail
+    container_name: beta-mail
+    hostname: mail.beta.lab
+    depends_on: [r2]
+    environment:
+      DOMAIN: beta.lab
+      DNS: 10.12.1.53
+      ROUTES: "10.12.1.0/24 via 10.12.2.1;10.12.12.0/29 via 10.12.2.1"
+      MYNETWORKS: "10.12.2.20/32"
+      INTERNAL_HOSTS: "127.0.0.1,10.12.2.20"
+      START_AGENT: "1"
+      NODE_ROLE: beta-mail
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./keys/beta:/keys:ro
+      - beta_home:/home
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "bash", "/opt/lab/docker/mail-start.sh"]
+    networks:
+      beta_lan: {ipv4_address: 10.12.2.10}
+
+  client-beta:
+    <<: *node
+    image: cn-lab-tools
+    container_name: client-beta
+    hostname: client
+    depends_on: [beta-mail]
+    ports:
+      - "8080:8080"
+    environment:
+      DNS: 10.12.1.53
+      ROUTES: "10.12.1.0/24 via 10.12.2.1"
+      HELO_NAME: client.beta.lab
+      UI_ROLE: beta
+      DOMAIN: beta.lab
+      DEFAULT_USER: bob
+      LOCAL_MAIL: 10.12.2.10
+      PEER_MAIL: 10.12.1.10
+      LAB_MODE: 2pc-vxlan
+      PEER_PC_IP: ${PEER_IP}
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./client:/opt/lab/client:ro
+      - ./ui:/opt/lab/ui:ro
+      - ./results:/results
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "python3", "/opt/lab/ui/app.py"]
+    networks:
+      beta_lan: {ipv4_address: 10.12.2.20}

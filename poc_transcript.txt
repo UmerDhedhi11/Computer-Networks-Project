@@ -1,0 +1,208 @@
+### 1. legitimate message: client-alpha -> alpha-mail -> (MX lookup, SMTP+STARTTLS) -> beta-mail
+   [TCP_CONNECT  ]     3.71 ms  
+S: 220 mail.alpha.lab ESMTP Postfix (Ubuntu)
+   [BANNER       ]     2.44 ms  220
+C: EHLO client.alpha.lab
+S: 250-mail.alpha.lab
+S: 250-PIPELINING
+S: 250-SIZE 10240000
+S: 250-VRFY
+S: 250-ETRN
+S: 250-STARTTLS
+S: 250-ENHANCEDSTATUSCODES
+S: 250-8BITMIME
+S: 250-DSN
+S: 250-SMTPUTF8
+S: 250 CHUNKING
+   [EHLO         ]     0.60 ms  250
+C: MAIL FROM:<alice@alpha.lab>
+S: 250 2.1.0 Ok
+   [MAIL         ]    11.42 ms  250
+C: RCPT TO:<bob@beta.lab>
+S: 250 2.1.5 Ok
+   [RCPT         ]    10.22 ms  250
+C: DATA
+S: 354 End data with <CR><LF>.<CR><LF>
+   [DATA         ]     1.50 ms  354
+C: <784 bytes of message data, ends with CRLF.CRLF>
+S: 250 2.0.0 Ok: queued as D14B7691F
+   [DATA_END     ]   100.23 ms  250
+C: QUIT
+S: 221 2.0.0 Bye
+   [QUIT         ]     0.62 ms  221
+server replied: 250 2.0.0 Ok: queued as D14B7691F
+  TCP_CONNECT        3.71 ms  
+  BANNER             2.44 ms  220
+  EHLO               0.60 ms  250
+  MAIL              11.42 ms  250
+  RCPT              10.22 ms  250
+  DATA               1.50 ms  354
+  DATA_END         100.23 ms  250
+  QUIT               0.62 ms  221
+  total transaction 131.81 ms, 1195 bytes on the TCP stream
+  token: CLI-1795886564829
+
+### 2. recipient reads it with IMAP + STARTTLS (143), then IMAPS (993)
+connected to 10.12.2.10:143 (starttls) in 15.2 ms
+capabilities: IMAP4REV1 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE LITERAL+ AUTH=PLAIN AUTH=LOGIN
+login ok (102.1 ms)
+INBOX: 1 message(s)
+--- message 1 ---
+Authentication-Results: mail.beta.lab;
+	dkim=pass (2048-bit key; unprotected) header.d=alpha.lab header.i=@alpha.lab header.a=rsa-sha256 header.s=mail header.b=gHdxd3P5;
+	dkim-atps=neutral
+Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=10.12.1.10; helo=mail.alpha.lab; envelope-from=alice@alpha.lab; receiver=<UNKNOWN> 
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/simple; d=alpha.lab; s=mail;
+	t=1795886564; bh=u4qrV6qfLOEv0KfxaiHepIEKVyzqMipWBCxeKqUd51o=;
+	h=From:To:Subject:Date;
+	b=gHdxd3P5yPSM4q6dBUHT/GB5Y4yZd06AbeMPZDk0rYXtoHjxNf6DXbFlKhrc5Unxx
+	 znFPVTuRoVWngnx6jvrOD1ZJpG8mM8jpPAjP2HYxrmsJ/J44i7Ik3xyzAV4Lr4LfVs
+	 DQOy3Eg23o1577dQsnxnHKumBi48Nnd1H6jTJkoAbYBIFMyTCTPMEtKnkTHOrbIGym
+	 8KPWB2vv8BDYwNmY+yhGfQwyQTbX9iAMKNd0FR9Ul56wYuO037U0QivxuIgQVJK7xh
+	 bg/g35E/Qfy2FvUptPZ8nI5ZgbIFPxN+Dttx5OCiCtUcmzXLvddDvuLx6ql9G6Yfjb
+	 kF/xN3PmkDUPA==
+From: alice@alpha.lab
+Subject: POC legitimate
+X-Lab-Token: CLI-1795886564829
+connected to 10.12.2.10:993 (ssl) in 28.4 ms
+capabilities: IMAP4REV1 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE LITERAL+ AUTH=PLAIN AUTH=LOGIN
+login ok (83.8 ms)
+INBOX: 1 message(s)
+--- message 1 ---
+Authentication-Results: mail.beta.lab;
+	dkim=pass (2048-bit key; unprotected) header.d=alpha.lab header.i=@alpha.lab header.a=rsa-sha256 header.s=mail header.b=gHdxd3P5;
+	dkim-atps=neutral
+Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=10.12.1.10; helo=mail.alpha.lab; envelope-from=alice@alpha.lab; receiver=<UNKNOWN> 
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/simple; d=alpha.lab; s=mail;
+	t=1795886564; bh=u4qrV6qfLOEv0KfxaiHepIEKVyzqMipWBCxeKqUd51o=;
+	h=From:To:Subject:Date;
+	b=gHdxd3P5yPSM4q6dBUHT/GB5Y4yZd06AbeMPZDk0rYXtoHjxNf6DXbFlKhrc5Unxx
+	 znFPVTuRoVWngnx6jvrOD1ZJpG8mM8jpPAjP2HYxrmsJ/J44i7Ik3xyzAV4Lr4LfVs
+	 DQOy3Eg23o1577dQsnxnHKumBi48Nnd1H6jTJkoAbYBIFMyTCTPMEtKnkTHOrbIGym
+	 8KPWB2vv8BDYwNmY+yhGfQwyQTbX9iAMKNd0FR9Ul56wYuO037U0QivxuIgQVJK7xh
+	 bg/g35E/Qfy2FvUptPZ8nI5ZgbIFPxN+Dttx5OCiCtUcmzXLvddDvuLx6ql9G6Yfjb
+	 kF/xN3PmkDUPA==
+From: alice@alpha.lab
+Subject: POC legitimate
+X-Lab-Token: CLI-1795886564829
+
+### 3. direct SMTP to beta-mail with STARTTLS across both routers (shows TLS negotiation)
+   [TCP_CONNECT  ]     2.30 ms  
+S: 220 mail.beta.lab ESMTP Postfix (Ubuntu)
+   [BANNER       ]     2.06 ms  220
+C: EHLO client.alpha.lab
+S: 250-mail.beta.lab
+S: 250-PIPELINING
+S: 250-SIZE 10240000
+S: 250-VRFY
+S: 250-ETRN
+S: 250-STARTTLS
+S: 250-ENHANCEDSTATUSCODES
+S: 250-8BITMIME
+S: 250-DSN
+S: 250-SMTPUTF8
+S: 250 CHUNKING
+   [EHLO         ]     0.39 ms  250
+C: STARTTLS
+S: 220 2.0.0 Ready to start TLS
+   [STARTTLS     ]     0.33 ms  220
+   [TLS_HANDSHAKE]     5.71 ms  
+C: EHLO client.alpha.lab
+S: 250-mail.beta.lab
+S: 250-PIPELINING
+S: 250-SIZE 10240000
+S: 250-VRFY
+S: 250-ETRN
+S: 250-ENHANCEDSTATUSCODES
+S: 250-8BITMIME
+S: 250-DSN
+S: 250-SMTPUTF8
+S: 250 CHUNKING
+   [EHLO_TLS     ]    10.03 ms  250
+C: MAIL FROM:<probe@probe.lab>
+S: 250 2.1.0 Ok
+   [MAIL         ]     2.56 ms  250
+C: RCPT TO:<bob@beta.lab>
+S: 250 2.1.5 Ok
+   [RCPT         ]     6.14 ms  250
+C: DATA
+S: 354 End data with <CR><LF>.<CR><LF>
+   [DATA         ]     0.97 ms  354
+C: <782 bytes of message data, ends with CRLF.CRLF>
+S: 250 2.0.0 Ok: queued as 4B8866926
+   [DATA_END     ]    93.77 ms  250
+C: QUIT
+S: 221 2.0.0 Bye
+   [QUIT         ]     0.83 ms  221
+server replied: 250 2.0.0 Ok: queued as 4B8866926
+  TCP_CONNECT        2.30 ms  
+  BANNER             2.06 ms  220
+  EHLO               0.39 ms  250
+  STARTTLS           0.33 ms  220
+  TLS_HANDSHAKE      5.71 ms  
+  EHLO_TLS          10.03 ms  250
+  MAIL               2.56 ms  250
+  RCPT               6.14 ms  250
+  DATA               0.97 ms  354
+  DATA_END          93.77 ms  250
+  QUIT               0.83 ms  221
+  total transaction 126.34 ms, 3891 bytes on the TCP stream, TLS handshake 5.71 ms / 1968 bytes
+  token: CLI-1795886569279
+
+### 4. spoofed sender from unauthorised host 10.12.1.99 (MAIL FROM ceo@alpha.lab)
+auth[spoof] run=1: {'spf=fail,dkim=none': 1}
+
+### 5. DKIM-tampered replay from the same host
+auth[tampered] run=1: {'spf=fail,dkim=fail': 1}
+
+### 6. what the recipient sees (look at Received-SPF and Authentication-Results)
+connected to 10.12.2.10:993 (ssl) in 28.7 ms
+capabilities: IMAP4REV1 SASL-IR LOGIN-REFERRALS ID ENABLE IDLE LITERAL+ AUTH=PLAIN AUTH=LOGIN
+login ok (83.5 ms)
+INBOX: 4 message(s)
+--- message 1 ---
+Authentication-Results: mail.beta.lab;
+	dkim=pass (2048-bit key; unprotected) header.d=alpha.lab header.i=@alpha.lab header.a=rsa-sha256 header.s=mail header.b=gHdxd3P5;
+	dkim-atps=neutral
+Received-SPF: Pass (mailfrom) identity=mailfrom; client-ip=10.12.1.10; helo=mail.alpha.lab; envelope-from=alice@alpha.lab; receiver=<UNKNOWN> 
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/simple; d=alpha.lab; s=mail;
+	t=1795886564; bh=u4qrV6qfLOEv0KfxaiHepIEKVyzqMipWBCxeKqUd51o=;
+	h=From:To:Subject:Date;
+	b=gHdxd3P5yPSM4q6dBUHT/GB5Y4yZd06AbeMPZDk0rYXtoHjxNf6DXbFlKhrc5Unxx
+	 znFPVTuRoVWngnx6jvrOD1ZJpG8mM8jpPAjP2HYxrmsJ/J44i7Ik3xyzAV4Lr4LfVs
+	 DQOy3Eg23o1577dQsnxnHKumBi48Nnd1H6jTJkoAbYBIFMyTCTPMEtKnkTHOrbIGym
+	 8KPWB2vv8BDYwNmY+yhGfQwyQTbX9iAMKNd0FR9Ul56wYuO037U0QivxuIgQVJK7xh
+	 bg/g35E/Qfy2FvUptPZ8nI5ZgbIFPxN+Dttx5OCiCtUcmzXLvddDvuLx6ql9G6Yfjb
+	 kF/xN3PmkDUPA==
+From: alice@alpha.lab
+Subject: POC legitimate
+X-Lab-Token: CLI-1795886564829
+--- message 2 ---
+Authentication-Results: mail.beta.lab; dkim=none; dkim-atps=neutral
+Received-SPF: None (mailfrom) identity=mailfrom; client-ip=10.12.1.20; helo=client.alpha.lab; envelope-from=probe@probe.lab; receiver=<UNKNOWN> 
+From: probe@probe.lab
+Subject: POC starttls
+X-Lab-Token: CLI-1795886569279
+--- message 3 ---
+Authentication-Results: mail.beta.lab; dkim=none; dkim-atps=neutral
+Received-SPF: Fail (mailfrom) identity=mailfrom; client-ip=10.12.1.99; helo=spoofer.alpha.lab; envelope-from=ceo@alpha.lab; receiver=<UNKNOWN> 
+From: ceo@alpha.lab
+Subject: urgent: wire money
+X-Lab-Token: AUTH-spoof-d7990fdf-0
+--- message 4 ---
+Authentication-Results: mail.beta.lab;
+	dkim=fail reason="signature verification failed" (2048-bit key; unprotected) header.d=alpha.lab header.i=@alpha.lab header.a=rsa-sha256 header.s=mail header.b=gHdxd3P5;
+	dkim-atps=neutral
+Received-SPF: Fail (mailfrom) identity=mailfrom; client-ip=10.12.1.99; helo=spoofer.alpha.lab; envelope-from=ceo@alpha.lab; receiver=<UNKNOWN> 
+DKIM-Signature: v=1; a=rsa-sha256; c=relaxed/simple; d=alpha.lab; s=mail;
+	t=1795886564; bh=u4qrV6qfLOEv0KfxaiHepIEKVyzqMipWBCxeKqUd51o=;
+	h=From:To:Subject:Date;
+	b=gHdxd3P5yPSM4q6dBUHT/GB5Y4yZd06AbeMPZDk0rYXtoHjxNf6DXbFlKhrc5Unxx
+	 znFPVTuRoVWngnx6jvrOD1ZJpG8mM8jpPAjP2HYxrmsJ/J44i7Ik3xyzAV4Lr4LfVs
+	 DQOy3Eg23o1577dQsnxnHKumBi48Nnd1H6jTJkoAbYBIFMyTCTPMEtKnkTHOrbIGym
+	 8KPWB2vv8BDYwNmY+yhGfQwyQTbX9iAMKNd0FR9Ul56wYuO037U0QivxuIgQVJK7xh
+	 bg/g35E/Qfy2FvUptPZ8nI5ZgbIFPxN+Dttx5OCiCtUcmzXLvddDvuLx6ql9G6Yfjb
+	 kF/xN3PmkDUPA==
+From: alice@alpha.lab
+Subject: POC legitimate
+X-Lab-Token: AUTH-tampered-f59cef39-0

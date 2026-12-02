@@ -1,0 +1,104 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Mail</title>
+  <link rel="stylesheet" href="/static/mailbox.css" />
+</head>
+<body class="theme-alpha">
+  <header class="topbar">
+    <div class="brand">
+      <div class="logo-dot" id="logo-dot">A</div>
+      <div>
+        <div class="brand-name" id="brand-name">Alpha Mail</div>
+        <div class="brand-email" id="brand-email">alice@alpha.lab</div>
+      </div>
+    </div>
+
+    <div class="search-wrap">
+      <input id="search-input" class="search-input" type="search" placeholder="Search mail by sender or subject..." />
+    </div>
+
+    <div class="topbar-actions">
+      <button id="btn-refresh" class="btn btn-ghost">Refresh</button>
+      <a href="/simulator" target="_blank" class="sim-link">Simulator &amp; Logs &#8599;</a>
+    </div>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <button id="btn-compose" class="btn btn-compose">+ Compose</button>
+
+      <nav class="folder-nav">
+        <button class="folder-btn active" data-folder="inbox">
+          <span>Inbox</span>
+          <span class="folder-count" id="inbox-count">0</span>
+        </button>
+        <button class="folder-btn" data-folder="sent">
+          <span>Sent</span>
+          <span class="folder-count" id="sent-count">0</span>
+        </button>
+      </nav>
+
+      <div class="account-box">
+        <label for="account-select" class="account-label">Signed in as</label>
+        <select id="account-select" class="account-select">
+          <option value="alice">alice</option>
+          <option value="bob">bob</option>
+        </select>
+        <div class="sync-note" id="sync-note">Auto-sync on</div>
+      </div>
+    </aside>
+
+    <section class="list-pane">
+      <div class="list-header">
+        <h2 id="folder-title">Inbox</h2>
+        <span class="list-meta" id="list-meta"></span>
+      </div>
+      <div id="mail-list" class="mail-list"></div>
+    </section>
+
+    <main class="read-pane" id="read-pane">
+      <div class="empty-read">
+        <div class="empty-envelope">&#9993;</div>
+        <h3>Select a message to read</h3>
+        <p>Click any email on the left or press <strong>+ Compose</strong> to send a new message.</p>
+      </div>
+    </main>
+  </div>
+
+  <!-- Simple Compose Modal -->
+  <div id="compose-modal" class="modal hidden">
+    <div class="compose-card">
+      <div class="compose-header">
+        <h3>New Message</h3>
+        <button id="btn-close-compose" class="icon-close" aria-label="Close">&times;</button>
+      </div>
+      <form id="compose-form" class="compose-body">
+        <div class="field-row">
+          <span class="field-label">From</span>
+          <span class="field-static" id="cmp-from-text">alice@alpha.lab</span>
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="cmp-to">To</label>
+          <input id="cmp-to" class="field-input" type="email" placeholder="bob@beta.lab" required />
+        </div>
+        <div class="field-row">
+          <label class="field-label" for="cmp-subject">Subject</label>
+          <input id="cmp-subject" class="field-input" type="text" placeholder="Subject" required />
+        </div>
+        <textarea id="cmp-body" class="compose-textarea" rows="10" placeholder="Write your message here..."></textarea>
+        <div class="compose-footer">
+          <button type="submit" id="btn-send" class="btn btn-primary">Send</button>
+          <button type="button" id="btn-cancel-compose" class="btn btn-ghost">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <div id="toast" class="toast hidden"></div>
+
+  <script src="/static/mailbox.js"></script>
+</body>
+</html>

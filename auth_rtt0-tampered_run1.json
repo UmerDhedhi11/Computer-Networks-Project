@@ -1,0 +1,21 @@
+{
+  "scenario": "tampered",
+  "sent": 1,
+  "received": 1,
+  "lost": 0,
+  "outcomes": {
+    "spf=fail,dkim=fail": 1
+  },
+  "spf": {
+    "fail": 1
+  },
+  "dkim": {
+    "fail": 1
+  },
+  "spf_pass_rate": 0.0,
+  "dkim_pass_rate": 0.0,
+  "experiment": "auth",
+  "rtt_ms": "0-tampered",
+  "run": 1,
+  "timestamp": "2026-11-28 17:22:50"
+}

@@ -1,0 +1,201 @@
+# CS-3001 Project 12 - Local Mail System lab (Single-PC mode with Web UIs + Simulator)
+# Topology:  Alpha LAN 10.12.1.0/24 -- R1 -- transit 10.12.12.0/29 -- R2 -- Beta LAN 10.12.2.0/24
+# Web UIs:   http://localhost:8081 (Alpha client)  |  http://localhost:8082 (Beta client)
+name: cn-mail-lab
+
+x-node: &node
+  cap_add: [NET_ADMIN, NET_RAW]
+  restart: "no"
+  volumes:
+    - ./docker:/opt/lab/docker:ro
+
+networks:
+  alpha_lan:
+    # internal: true disabled: Docker 28's DOCKER-INTERNAL iptables chain drops cross-subnet routed traffic
+    ipam:
+      config: [{subnet: 10.12.1.0/24, gateway: 10.12.1.254}]
+  transit:
+    ipam:
+      config: [{subnet: 10.12.12.0/29, gateway: 10.12.12.6}]
+  beta_lan:
+    ipam:
+      config: [{subnet: 10.12.2.0/24, gateway: 10.12.2.254}]
+
+volumes:
+  alpha_home:
+  beta_home:
+
+services:
+  # ---------------- routers ----------------
+  r1:
+    <<: *node
+    build: {context: ., dockerfile: docker/Dockerfile, target: tools}
+    image: cn-lab-tools
+    container_name: r1
+    hostname: r1
+    sysctls: {net.ipv4.ip_forward: "1"}
+    environment:
+      ROUTES: "10.12.2.0/24 via 10.12.12.2"
+      START_AGENT: "1"
+      NODE_ROLE: r1
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "sleep", "infinity"]
+    networks:
+      alpha_lan: {ipv4_address: 10.12.1.1}
+      transit: {ipv4_address: 10.12.12.1}
+
+  r2:
+    <<: *node
+    image: cn-lab-tools
+    container_name: r2
+    hostname: r2
+    depends_on: [r1]
+    sysctls: {net.ipv4.ip_forward: "1"}
+    environment:
+      ROUTES: "10.12.1.0/24 via 10.12.12.1"
+      START_AGENT: "1"
+      NODE_ROLE: r2
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "sleep", "infinity"]
+    networks:
+      transit: {ipv4_address: 10.12.12.2}
+      beta_lan: {ipv4_address: 10.12.2.1}
+
+  # ---------------- DNS (dnsmasq) ----------------
+  dns:
+    <<: *node
+    image: cn-lab-tools
+    container_name: dns
+    hostname: dns
+    depends_on: [r1, r2]
+    environment:
+      ROUTES: "10.12.2.0/24 via 10.12.1.1"
+      START_AGENT: "1"
+      NODE_ROLE: dns
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./dns:/etc/lab-dns:ro
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "dnsmasq", "--keep-in-foreground", "--conf-file=/etc/lab-dns/dnsmasq.conf"]
+    networks:
+      alpha_lan: {ipv4_address: 10.12.1.53}
+
+  # ---------------- mail servers ----------------
+  alpha-mail:
+    <<: *node
+    build: {context: ., dockerfile: docker/Dockerfile, target: mail}
+    image: cn-lab-mail
+    container_name: alpha-mail
+    hostname: mail.alpha.lab
+    depends_on: [dns, r1, r2]
+    environment:
+      DOMAIN: alpha.lab
+      DNS: 10.12.1.53
+      ROUTES: "10.12.2.0/24 via 10.12.1.1;10.12.12.0/29 via 10.12.1.1"
+      MYNETWORKS: "10.12.1.20/32"            # only the Alpha client may relay/submit
+      INTERNAL_HOSTS: "127.0.0.1,10.12.1.20" # hosts whose mail OpenDKIM signs
+      START_AGENT: "1"
+      NODE_ROLE: alpha-mail
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./keys/alpha:/keys:ro
+      - alpha_home:/home
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "bash", "/opt/lab/docker/mail-start.sh"]
+    networks:
+      alpha_lan: {ipv4_address: 10.12.1.10}
+
+  beta-mail:
+    <<: *node
+    image: cn-lab-mail
+    container_name: beta-mail
+    hostname: mail.beta.lab
+    depends_on: [dns, r1, r2]
+    environment:
+      DOMAIN: beta.lab
+      DNS: 10.12.1.53
+      ROUTES: "10.12.1.0/24 via 10.12.2.1;10.12.12.0/29 via 10.12.2.1"
+      MYNETWORKS: "10.12.2.20/32"
+      INTERNAL_HOSTS: "127.0.0.1,10.12.2.20"
+      START_AGENT: "1"
+      NODE_ROLE: beta-mail
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./keys/beta:/keys:ro
+      - beta_home:/home
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "bash", "/opt/lab/docker/mail-start.sh"]
+    networks:
+      beta_lan: {ipv4_address: 10.12.2.10}
+
+  # ---------------- clients ----------------
+  client-alpha:              # SMTP test client + Web UI (http://localhost:8081)
+    <<: *node
+    image: cn-lab-tools
+    container_name: client-alpha
+    hostname: client
+    depends_on: [alpha-mail]
+    ports:
+      - "8081:8080"
+    environment:
+      DNS: 10.12.1.53
+      ROUTES: "10.12.2.0/24 via 10.12.1.1"
+      HELO_NAME: client.alpha.lab
+      UI_ROLE: alpha
+      DOMAIN: alpha.lab
+      DEFAULT_USER: alice
+      LOCAL_MAIL: 10.12.1.10
+      PEER_MAIL: 10.12.2.10
+      LAB_MODE: single-pc
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./client:/opt/lab/client:ro
+      - ./ui:/opt/lab/ui:ro
+      - ./results:/results
+      - beta_home:/mnt/beta-home           # lets the harness timestamp mailbox arrivals
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "python3", "/opt/lab/ui/app.py"]
+    networks:
+      alpha_lan: {ipv4_address: 10.12.1.20}
+
+  spoofer:                   # unauthorised host on the Alpha LAN (not in alpha.lab's SPF)
+    <<: *node
+    image: cn-lab-tools
+    container_name: spoofer
+    hostname: spoofer
+    depends_on: [alpha-mail]
+    environment:
+      DNS: 10.12.1.53
+      ROUTES: "10.12.2.0/24 via 10.12.1.1"
+      HELO_NAME: spoofer.alpha.lab
+      START_AGENT: "1"
+      NODE_ROLE: spoofer
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./client:/opt/lab/client:ro
+      - ./results:/results
+      - beta_home:/mnt/beta-home
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "sleep", "infinity"]
+    networks:
+      alpha_lan: {ipv4_address: 10.12.1.99}
+
+  client-beta:               # IMAP/SMTP client + Web UI (http://localhost:8082)
+    <<: *node
+    image: cn-lab-tools
+    container_name: client-beta
+    hostname: client
+    depends_on: [beta-mail]
+    ports:
+      - "8082:8080"
+    environment:
+      DNS: 10.12.1.53
+      ROUTES: "10.12.1.0/24 via 10.12.2.1"
+      HELO_NAME: client.beta.lab
+      UI_ROLE: beta
+      DOMAIN: beta.lab
+      DEFAULT_USER: bob
+      LOCAL_MAIL: 10.12.2.10
+      PEER_MAIL: 10.12.1.10
+      LAB_MODE: single-pc
+    volumes:
+      - ./docker:/opt/lab/docker:ro
+      - ./client:/opt/lab/client:ro
+      - ./ui:/opt/lab/ui:ro
+      - ./results:/results
+    entrypoint: ["bash", "/opt/lab/docker/node.sh", "python3", "/opt/lab/ui/app.py"]
+    networks:
+      beta_lan: {ipv4_address: 10.12.2.20}
